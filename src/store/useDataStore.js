@@ -103,7 +103,7 @@ const fetchJsonWithRetry = async (url, options = {}, retries = 1, delay = 50) =>
 // Only the columns the app maps, instead of SELECT *
 const SERVICE_COLUMNS = 'id,created_at,service_no,offer_no,firm_name,service_checker,total_amount,tds_amount,remark,vendor_name,work_description,service_location,planned_1,actual_1,bill_no,bill_copy_url,planned_2,actual_2,planned_3,actual_3,status_3,remarks_3,planned_4,actual_4,status_4,remarks_4,planned_5,actual_5,status_5,remarks_5,payment_form_url,tat_days';
 const OFFER_COLUMNS = 'id,created_at,offer_no,firm_name,vendor_name,work_description,service_location,amount,is_there_offer,offer_copy_url,amount_to_be_paid,outstanding_amount,status,planned_1,actual_1,tat_days';
-const UTILITY_COLUMNS = 'id,created_at,utility_no,firm_name,person_name,user_name,department,group_head,pay_to,bill_amount,bill_image_url,bill_date,due_date,remarks,remark_1,tds_amount,amount_to_be_paid,outstanding_amount,status,actual_0,planned_1,actual_1,planned_2,actual_2,delay1,delay2,payment_form_link,payment_number,payment_mode,transaction_reference,payment_date,payment_attachment_url,payment_remarks,fms_name,details,approval_attachment_url,tat_days';
+const UTILITY_COLUMNS = 'id,created_at,utility_no,firm_name,person_name,user_name,department,group_head,pay_to,paid_by,bill_amount,bill_image_url,bill_date,due_date,remarks,remark_1,tds_amount,amount_to_be_paid,outstanding_amount,status,actual_0,planned_1,actual_1,planned_2,actual_2,delay1,delay2,payment_form_link,payment_number,payment_mode,transaction_reference,payment_date,payment_attachment_url,payment_remarks,fms_name,details,approval_attachment_url,tat_days';
 
 const FRESH_MS = 60000; // page visits within this time reuse the loaded data
 const WRITE_REFRESH_DELAY_MS = 500; // bulk saves share one refresh
@@ -330,6 +330,7 @@ const useDataStore = create((set, get) => ({
             department:         row.department              || '',
             groupHead:          row.group_head              || '',
             payTo:              row.pay_to                  || '',
+            paidBy:             row.paid_by                 || '',
             amount:             amountVal,
             billImage:          row.bill_image_url          || '',  // ✅ Supabase: bill_image_url
             billDate:           formatDate(row.bill_date),
@@ -654,6 +655,7 @@ const useDataStore = create((set, get) => ({
       department:          utility.department || '',
       group_head:          utility.groupHead  || '',
       pay_to:              utility.payTo      || '',
+      paid_by:             utility.paidBy?.trim() || null,
       bill_amount:         amtVal,
       bill_image_url:      utility.billImage  || '',
       bill_date:           utility.billDate   || null,

@@ -85,6 +85,7 @@ const Utility = () => {
     department: '',
     groupHead: '',
     payTo: '',
+    paidBy: '',
     amount: '',
     tdsAmount: '0',
     amountPaid: '0',
@@ -234,6 +235,7 @@ const Utility = () => {
       department: '',
       groupHead: '',
       payTo: '',
+      paidBy: '',
       amount: '',
       tdsAmount: '0',
       amountPaid: '0',
@@ -334,6 +336,7 @@ const Utility = () => {
         department: newUtility.department || 'N/A',
         groupHead: newUtility.groupHead || 'N/A',
         payTo: newUtility.payTo,
+        paidBy: newUtility.paidBy,
         amount: parseFloat(newUtility.amount),
         tdsAmount: parseFloat(newUtility.tdsAmount) || 0,
         amountPaid: parseFloat(newUtility.amountPaid) || 0,
@@ -1191,6 +1194,7 @@ const Utility = () => {
                   <th onClick={() => handleSort('payTo')} className="px-3 py-3 sticky top-0 z-10 bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors">
                     <div className="flex items-center gap-1"><span>Pay To</span>{sortColumn === 'payTo' && (sortOrder === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}</div>
                   </th>
+                  <th scope="col" className="px-3 py-3 sticky top-0 z-10 bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider whitespace-nowrap">Paid By</th>
                   <th onClick={() => handleSort('amount')} className="px-3 py-3 sticky top-0 z-10 bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors text-right">
                     <div className="flex items-center gap-1 justify-end"><span>Bill Amount</span>{sortColumn === 'amount' && (sortOrder === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}</div>
                   </th>
@@ -1277,6 +1281,7 @@ const Utility = () => {
                       <td className="px-3 py-3 text-gray-600 font-medium">{utility.department || '—'}</td>
                       <td className="px-3 py-3 text-gray-600 font-medium">{utility.groupHead || '—'}</td>
                       <td className="px-3 py-3 font-medium text-gray-700">{utility.payTo}</td>
+                      <td className="px-3 py-3 font-medium text-gray-700">{utility.paidBy || '—'}</td>
                       <td className="px-3 py-3 text-right font-bold text-gray-900">{formatCurrency(utility.amount)}</td>
                       <td className="px-3 py-3 text-center">
                         {utility.billImage ? (
@@ -1396,7 +1401,7 @@ const Utility = () => {
                 {/* Empty State */}
                 {totalItems === 0 && (
                   <tr>
-                    <td colSpan={activeTab === 'completed' ? 16 : 15}className="px-6 py-16 text-center text-gray-400 bg-white">
+                    <td colSpan={activeTab === 'create' ? 20 : 19} className="px-6 py-16 text-center text-gray-400 bg-white">
                       <div className="flex flex-col items-center gap-3">
                         <Database className="text-gray-200 animate-pulse" size={42} />
                         <div>
@@ -1581,6 +1586,18 @@ const Utility = () => {
                     required
                   />
                 </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="utility-paid-by" className="text-xs font-bold text-gray-700 uppercase tracking-wider">Paid By</label>
+                <input
+                  id="utility-paid-by"
+                  disabled={isSaving}
+                  type="text"
+                  value={newUtility.paidBy}
+                  onChange={(e) => setNewUtility({ ...newUtility, paidBy: e.target.value })}
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-gray-900/20"
+                />
               </div>
 
               {/* Bill Amount and TDS Deduction */}
