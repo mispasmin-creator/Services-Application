@@ -29,6 +29,19 @@ const Login = ({ onLogin }) => {
       const user = Array.isArray(data) ? data[0] : data;
       if (!user) throw new Error('invalid_credentials');
 
+      if (user.role?.toLowerCase() === 'admin') {
+        try {
+          const response = await fetch('/api/manage-users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'login', username: username.trim(), password }),
+          });
+          if (response.status !== 204) console.warn('[Login] User Management session unavailable.');
+        } catch {
+          console.warn('[Login] User Management session unavailable.');
+        }
+      }
+
       onLogin({
         name:     user.name     || username,
         username: user.username || username,

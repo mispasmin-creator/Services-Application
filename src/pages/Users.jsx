@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Pagination from '../components/ui/Pagination';
 import { usePagination } from '../lib/usePagination';
 import {
@@ -17,6 +17,20 @@ import useStickyTableHead from '../hooks/useStickyTableHead';
 
 const TAB_PAGE_KEYS = Object.keys(PAGE_TABS);
 
+async function requestUsers(action, payload = {}) {
+  const response = await fetch('/api/manage-users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    throw new Error('User Management API unavailable. Restart the local dev server and try again.');
+  }
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'User Management request failed.');
+  return result;
+}
+
 const Users = () => {
   const { user: currentUser } = useAuthStore();
   const { firms, fetchData: fetchMasterData } = useDataStore();
@@ -24,7 +38,6 @@ const Users = () => {
   const tableScrollRef = useRef(null);
   useStickyTableHead(tableScrollRef);
   const availableFirms = firms && firms.length > 0 ? firms : ['Pmmpl', 'Rkl', 'Purab'];
-  const [headers, setHeaders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -37,7 +50,7 @@ const Users = () => {
 
   // Form State
   const [formUser, setFormUser] = useState({
-    rowIndex: null,
+    originalUsername: null,
     name: '',
     username: '',
     password: '',
@@ -49,60 +62,38 @@ const Users = () => {
 
   const isAdmin = currentUser?.role?.toLowerCase() === 'admin';
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
     try {
-      setIsLoading(true);
-      const apiUrl = import.meta.env.VITE_APPSCRIPT_URL || 'https://script.google.com/macros/s/AKfycbxH_TMsqQkK3XpPUR4-999K7Q0R-P0WNd0rc1vL9b_KYMFB2xMN6VDP6vXqaNw4Kk3b/exec';
-      const response = await fetch(`${apiUrl}?sheet=Login`);
-      const result = await response.json();
-
-      if (result.success && result.data && result.data.length > 0) {
-        const sheetHeaders = result.data[0];
-        setHeaders(sheetHeaders);
-        
-        const nameIdx = sheetHeaders.indexOf('Name');
-        const usernameIdx = sheetHeaders.indexOf('Username');
-        const roleIdx = sheetHeaders.indexOf('Role');
-        const passwordIdx = sheetHeaders.indexOf('Password');
-        const firmNameIdx = sheetHeaders.indexOf('Firm Name');
-        const pagesIdx = sheetHeaders.indexOf('Pages');
-        const tabsIdx = sheetHeaders.indexOf('Tabs');
-
-        const mappedUsers = result.data.slice(1).map((row, index) => ({
-          id: `USR-${index + 1}`,
-          sheetRowIndex: index + 2,
-          name: nameIdx !== -1 ? String(row[nameIdx]) : '',
-          username: usernameIdx !== -1 ? String(row[usernameIdx]) : '',
-          role: roleIdx !== -1 ? String(row[roleIdx]) : 'User',
-          password: passwordIdx !== -1 ? String(row[passwordIdx]) : '',
-          firmName: firmNameIdx !== -1 ? String(row[firmNameIdx]) : 'All',
-          pages: pagesIdx !== -1 ? String(row[pagesIdx] || 'All') : 'All',
-          tabs: tabsIdx !== -1 ? String(row[tabsIdx] || 'All') : 'All',
-          email: usernameIdx !== -1 ? `${row[usernameIdx]}@servicefms.com` : 'no-email',
-        }));
-
-        setUsers(mappedUsers);
-      } else {
-        throw new Error("Unable to parse user data.");
-      }
+      const { users: records } = await requestUsers('list');
+      setUsers(records.map(record => ({
+        id: record.username,
+        username: record.username,
+        name: record.name || '',
+        role: record.role || 'User',
+        firmName: record.firm_name || 'All',
+        pages: record.pages || 'All',
+        tabs: record.tabs || 'All',
+        email: record.username + '@servicefms.com',
+      })));
     } catch (err) {
-      console.error("Error fetching users:", err);
-      setError("Failed to load user accounts. Please verify your connection.");
+      setError(err.message);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (isAdmin) {
-      fetchUsers();
-      fetchMasterData();
+      void fetchUsers();
+      void fetchMasterData();
     }
-  }, [isAdmin, fetchMasterData]);
+  }, [isAdmin, fetchUsers, fetchMasterData]);
 
   const handleOpenAddModal = () => {
     setModalMode('add');
-    setFormUser({ rowIndex: null, name: '', username: '', password: '', role: 'User', firmName: 'All', pages: 'All', tabs: 'All' });
+    setFormUser({ originalUsername: null, name: '', username: '', password: '', role: 'User', firmName: 'All', pages: 'All', tabs: 'All' });
     setSaveError('');
     setIsModalOpen(true);
   };
@@ -110,10 +101,10 @@ const Users = () => {
   const handleOpenEditModal = (user) => {
     setModalMode('edit');
     setFormUser({
-      rowIndex: user.sheetRowIndex,
+      originalUsername: user.username,
       name: user.name,
       username: user.username,
-      password: user.password,
+      password: '',
       role: user.role,
       firmName: user.firmName || 'All',
       pages: user.pages || 'All',
@@ -126,7 +117,7 @@ const Users = () => {
   const handleSave = async (e) => {
     e.preventDefault();
     
-    if (!formUser.name || !formUser.username || !formUser.password || !formUser.role || !formUser.firmName || !formUser.pages) {
+    if (!formUser.name || !formUser.username || (modalMode === 'add' && !formUser.password) || !formUser.role || !formUser.firmName || !formUser.pages) {
       setSaveError('All fields are required.');
       return;
     }
@@ -135,50 +126,24 @@ const Users = () => {
     setSaveError('');
 
     try {
-      const apiUrl = import.meta.env.VITE_APPSCRIPT_URL;
-      
-      const rowDataArray = headers.map(header => {
-        if (header === 'Name') return formUser.name;
-        if (header === 'Username') return formUser.username;
-        if (header === 'Password') return formUser.password;
-        if (header === 'Role') return formUser.role;
-        if (header === 'Firm Name') return formUser.firmName;
-        if (header === 'Pages') return formUser.pages;
-        if (header === 'Tabs') return formUser.tabs;
-        return '';
-      });
-
-      const params = new URLSearchParams();
-      params.append('sheetName', 'Login');
-      
-      if (modalMode === 'add') {
-        params.append('action', 'insert');
-        params.append('rowData', JSON.stringify(rowDataArray));
-      } else {
-        params.append('action', 'update');
-        params.append('rowIndex', formUser.rowIndex);
-        params.append('rowData', JSON.stringify(rowDataArray));
+      const { originalUsername, firmName, ...fields } = formUser;
+      const user = { ...fields, firm_name: firmName };
+      if (modalMode === 'edit') {
+        const original = users.find(record => record.username === originalUsername);
+        if (!original) throw new Error('Refresh the user list and try again.');
+        for (const field of ['name', 'username', 'role', 'pages', 'tabs']) {
+          if (user[field] === original[field]) delete user[field];
+        }
+        if (user.firm_name === original.firmName) delete user.firm_name;
+        if (!user.password) delete user.password;
       }
-
-      const response = await fetch(apiUrl, {
-        method: 'POST',
-        body: params,
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-      });
-
-      const result = await response.json();
-
-      if (result.success) {
-        setIsModalOpen(false);
+      if (Object.keys(user).length > 0) {
+        await requestUsers(modalMode, { originalUsername, user });
         await fetchUsers();
-      } else {
-        throw new Error(result.error || 'Failed to process transaction.');
       }
+      setIsModalOpen(false);
     } catch (err) {
-      console.error('Save operation error:', err);
-      setSaveError('Failed to save changes. Make sure the user credentials provided are correct.');
+      setSaveError(err.message);
     } finally {
       setIsSaving(false);
     }
@@ -227,7 +192,7 @@ const Users = () => {
     return (
       <div className="h-96 flex flex-col items-center justify-center text-red-500 gap-3">
         <AlertCircle size={40} className="opacity-50" />
-        <h3 className="text-xl font-bold text-gray-800">System Outage</h3>
+        <h3 className="text-xl font-bold text-gray-800">User Management unavailable</h3>
         <p className="text-gray-500 text-center max-w-md">{error}</p>
         <button 
           onClick={fetchUsers} 
@@ -271,7 +236,7 @@ const Users = () => {
         <button
           onClick={() => fetchUsers()}
           className="p-2.5 border border-gray-200 bg-white hover:bg-gray-50 text-gray-500 hover:text-gray-800 rounded-xl transition-all shrink-0 cursor-pointer shadow-sm"
-          title="Refresh from Sheet"
+          title="Refresh users"
         >
           <RefreshCw size={16} className={cn(isLoading && "animate-spin")} />
         </button>
@@ -444,12 +409,13 @@ const Users = () => {
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">Authentication</label>
                     <input 
-                      type="text" 
-                      required
+                      type="password"
+                      autoComplete="new-password"
+                      required={modalMode === "add"}
                       disabled={isSaving}
                       value={formUser.password}
                       onChange={e => setFormUser({...formUser, password: e.target.value})}
-                      placeholder="Secure password"
+                      placeholder={modalMode === "add" ? "Secure password" : "Leave blank to keep current password"}
                       className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:border-gray-900 focus:ring-4 focus:ring-gray-900/10 transition-all disabled:opacity-60 font-medium text-gray-900"
                     />
                   </div>
