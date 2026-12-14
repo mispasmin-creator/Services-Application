@@ -1182,9 +1182,6 @@ const Utility = () => {
                   <th onClick={() => handleSort('personName')} className="px-3 py-3 sticky top-0 z-10 bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors">
                     <div className="flex items-center gap-1"><span>Person Name</span>{sortColumn === 'personName' && (sortOrder === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}</div>
                   </th>
-                  {activeTab === 'create' && (
-                    <th className="px-3 py-3 sticky top-0 z-10 bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer">Name Of User</th>
-                  )}
                   <th onClick={() => handleSort('department')} className="px-3 py-3 sticky top-0 z-10 bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors">
                     <div className="flex items-center gap-1"><span>Department</span>{sortColumn === 'department' && (sortOrder === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}</div>
                   </th>
@@ -1194,7 +1191,7 @@ const Utility = () => {
                   <th onClick={() => handleSort('payTo')} className="px-3 py-3 sticky top-0 z-10 bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors">
                     <div className="flex items-center gap-1"><span>Pay To</span>{sortColumn === 'payTo' && (sortOrder === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}</div>
                   </th>
-                  <th scope="col" className="px-3 py-3 sticky top-0 z-10 bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider whitespace-nowrap">Paid By</th>
+                  <th scope="col" className="px-3 py-3 sticky top-0 z-10 bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider whitespace-nowrap">Name of User</th>
                   <th onClick={() => handleSort('amount')} className="px-3 py-3 sticky top-0 z-10 bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100 transition-colors text-right">
                     <div className="flex items-center gap-1 justify-end"><span>Bill Amount</span>{sortColumn === 'amount' && (sortOrder === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}</div>
                   </th>
@@ -1275,9 +1272,6 @@ const Utility = () => {
                       </td>
                       <td className="px-3 py-3 text-gray-800 font-medium">{utility.firmName || '—'}</td>
                       <td className="px-3 py-3 text-gray-800 font-medium">{utility.personName || '—'}</td>
-                      {activeTab === 'create' && (
-                        <td className="px-3 py-3 text-gray-800 font-medium">{utility.userName || '—'}</td>
-                      )}
                       <td className="px-3 py-3 text-gray-600 font-medium">{utility.department || '—'}</td>
                       <td className="px-3 py-3 text-gray-600 font-medium">{utility.groupHead || '—'}</td>
                       <td className="px-3 py-3 font-medium text-gray-700">{utility.payTo}</td>
@@ -1401,7 +1395,7 @@ const Utility = () => {
                 {/* Empty State */}
                 {totalItems === 0 && (
                   <tr>
-                    <td colSpan={activeTab === 'create' ? 20 : 19} className="px-6 py-16 text-center text-gray-400 bg-white">
+                    <td colSpan={19} className="px-6 py-16 text-center text-gray-400 bg-white">
                       <div className="flex flex-col items-center gap-3">
                         <Database className="text-gray-200 animate-pulse" size={42} />
                         <div>
@@ -1589,7 +1583,7 @@ const Utility = () => {
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="utility-paid-by" className="text-xs font-bold text-gray-700 uppercase tracking-wider">Paid By</label>
+                <label htmlFor="utility-paid-by" className="text-xs font-bold text-gray-700 uppercase tracking-wider">Name of User</label>
                 <input
                   id="utility-paid-by"
                   disabled={isSaving}
