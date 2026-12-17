@@ -1,13 +1,6 @@
 import { clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
 import { supabase as defaultSupabase } from './supabase'
-import { createClient } from '@supabase/supabase-js'
-
-// Fallback secondary client for shared Supabase storage (lift-bills / image bucket)
-const fallbackSupabase = createClient(
-  'https://jcgmyvxcamstnhuwmemc.supabase.co',
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjZ215dnhjYW1zdG5odXdtZW1jIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAwMDgyODAsImV4cCI6MjA4NTU4NDI4MH0.wMKYEcXGOgrRwy7DKBlBz-a_mWhAuZaknG_iXYvKLLo'
-);
 
 export function cn(...inputs) {
   return twMerge(clsx(inputs))
@@ -138,7 +131,7 @@ export function getDriveViewUrl(url) {
   }
 
   // If it's already in /file/d/ID/view format
-  const fileDMatch = url.match(/\/file\/d\/([^\/\?#]+)/);
+  const fileDMatch = url.match(/\/file\/d\/([^/?#]+)/);
   if (fileDMatch && fileDMatch[1]) {
     return `https://drive.google.com/file/d/${fileDMatch[1]}/view`;
   }
@@ -153,8 +146,8 @@ export function getDriveViewUrl(url) {
 }
 
 /**
- * Upload file to Supabase Storage
- * Prioritizes 'images' bucket, then 'image' bucket on project, then shared bucket.
+ * Upload file to the app's primary Supabase Storage ('images' bucket),
+ * falling back to Google Drive via Apps Script if storage upload fails.
  */
 export async function uploadFileToStorage(file, folder = 'lift-bills') {
   if (!file) throw new Error('No file provided for upload');
@@ -170,24 +163,11 @@ export async function uploadFileToStorage(file, folder = 'lift-bills') {
   const fileBuffer = await file.arrayBuffer();
   const contentType = file.type || 'application/octet-stream';
 
-  // Candidate targets in priority order:
-  // 1. App's Supabase (vivzinohfkyqwxwzpuuy) -> bucket 'images'
-  // 2. App's Supabase -> bucket 'image'
-  // 3. Shared Supabase (jcgmyvxcamstnhuwmemc) -> bucket 'images'
-  // 4. Shared Supabase -> bucket 'image' (currently active & tested)
-  const candidates = [
-    { client: defaultSupabase, bucket: 'images', name: 'app:images' },
-    { client: defaultSupabase, bucket: 'image',  name: 'app:image' },
-    { client: fallbackSupabase, bucket: 'images', name: 'shared:images' },
-    { client: fallbackSupabase, bucket: 'image',  name: 'shared:image' },
-  ];
-
   let lastError = null;
-  for (const candidate of candidates) {
-    if (!candidate.client) continue;
+  if (defaultSupabase) {
     try {
-      const { data, error } = await candidate.client.storage
-        .from(candidate.bucket)
+      const { data, error } = await defaultSupabase.storage
+        .from('images')
         .upload(filePath, fileBuffer, {
           contentType,
           cacheControl: '3600',
@@ -195,8 +175,8 @@ export async function uploadFileToStorage(file, folder = 'lift-bills') {
         });
 
       if (!error && data) {
-        const { data: { publicUrl } } = candidate.client.storage
-          .from(candidate.bucket)
+        const { data: { publicUrl } } = defaultSupabase.storage
+          .from('images')
           .getPublicUrl(filePath);
 
         return { url: publicUrl, path: filePath };
@@ -213,7 +193,7 @@ export async function uploadFileToStorage(file, folder = 'lift-bills') {
     const legacyUrl = await uploadLegacyDrive(file);
     return { url: legacyUrl, path: '' };
   } catch (driveErr) {
-    throw new Error(`Upload failed: ${lastError?.message || driveErr.message}`);
+    throw new Error(`Upload failed: ${lastError?.message || driveErr.message}`, { cause: driveErr });
   }
 }
 
