@@ -218,7 +218,7 @@ const useDataStore = create((set, get) => ({
         supabase.from('services').select(SERVICE_COLUMNS).order('created_at', { ascending: false }),
         supabase.from('offers').select(OFFER_COLUMNS).order('created_at', { ascending: false }),
         supabase.from('utilities').select(UTILITY_COLUMNS).order('created_at', { ascending: false }),
-        supabase.from('master_data').select('list_type,value'),
+        supabase.from('master_data').select('list_type,value,firm_name'),
       ]);
 
       // — Services —
@@ -377,7 +377,10 @@ const useDataStore = create((set, get) => ({
         )].sort((a, b) => a.localeCompare(b));
         departments      = getList('department');
         groupHeads       = getList('group_head');
-        firms            = getList('firm_name');
+        // Firms: dedicated `firm_name` column of master_data
+        firms            = [...new Set(
+          rows.map(r => (r.firm_name || '').trim()).filter(Boolean)
+        )].sort((a, b) => a.localeCompare(b));
         fmsNames         = getList('fms_name');
         serviceLocations = getList('service_location');
       } else if (masterRes.status === 'rejected') {
