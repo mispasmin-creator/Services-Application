@@ -40,7 +40,7 @@ import { computePlannedDate } from '../lib/tatUtils';
 const Tally = () => {
   const { user: currentUser } = useAuthStore();
   const viewOnly = isViewOnly(currentUser);
-  const { services, loading, updateService, fetchData } = useDataStore();
+  const { services, loading, updateService, fetchData, isFirmActive } = useDataStore();
 
   // Re-render when TAT extra days change
   const [searchTerm, setSearchTerm] = useState('');
@@ -600,19 +600,22 @@ const Tally = () => {
                     )}
 
                     <td className="px-3 py-2.5 text-right">
-                      {activeTab === 'audit' && (
+                      {activeTab !== 'completed' && !isFirmActive(item.firmName) && (
+                        <span className="text-xs text-gray-400 font-medium whitespace-nowrap" title="This firm has been removed from master data">Inactive firm</span>
+                      )}
+                      {isFirmActive(item.firmName) && activeTab === 'audit' && (
                         <button onClick={() => openAuditModal(item)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition-all cursor-pointer">
                           <ShieldAlert size={13} /><span>Verify Audit</span>
                         </button>
                       )}
-                      {activeTab === 'rectify' && (
+                      {isFirmActive(item.firmName) && activeTab === 'rectify' && (
                         <button onClick={() => openRectifyModal(item)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-bold transition-all cursor-pointer">
                           <CheckSquare size={13} /><span>Resolve</span>
                         </button>
                       )}
-                      {activeTab === 'tally' && (
+                      {isFirmActive(item.firmName) && activeTab === 'tally' && (
                         <button onClick={() => openTallyModal(item)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition-all cursor-pointer">
                           <BookOpen size={13} /><span>Enter Tally</span>

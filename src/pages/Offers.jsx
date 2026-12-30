@@ -16,7 +16,7 @@ import { computePlannedDate } from '../lib/tatUtils';
 const Offers = () => {
   const { user: currentUser } = useAuthStore();
   const viewOnly = isViewOnly(currentUser);
-  const { offers, allOffers, services, loading, addOffer, updateOffer, addService, firms, serviceLocations, fetchData, getNextServiceId: getNextServiceIdGlobal } = useDataStore();
+  const { offers, allOffers, services, loading, addOffer, updateOffer, addService, firms, isFirmActive, serviceLocations, fetchData, getNextServiceId: getNextServiceIdGlobal } = useDataStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [firmFilter, setFirmFilter] = useState('');
   const tableScrollRef = useRef(null);
@@ -30,7 +30,7 @@ const Offers = () => {
     }
   }, [fetchData, serviceLocations]);
 
-  const masterFirms = firms && firms.length > 0 ? firms : ['Pmmpl', 'Rkl', 'Purab'];
+  const masterFirms = firms || [];
 
   const getAllowedFirms = () => {
     if (!currentUser) return [];
@@ -526,7 +526,10 @@ const Offers = () => {
                     )}
                     <td className="px-3 py-3 text-right">
                       <div className="flex justify-end gap-2">
-                        {!isDone(offer.status) && (
+                        {!isDone(offer.status) && !isFirmActive(offer.firmName) && (
+                          <span className="text-xs text-gray-400 font-medium px-2 py-1.5" title="This firm has been removed from master data">Inactive firm</span>
+                        )}
+                        {!isDone(offer.status) && isFirmActive(offer.firmName) && (
                           <button
                             onClick={() => openConvertModal(offer)}
                             className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-lg text-xs font-bold transition-all border border-gray-200"

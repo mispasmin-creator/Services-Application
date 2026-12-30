@@ -234,7 +234,7 @@ const Reports = () => {
     });
   };
 
-  const masterFirms = firms && firms.length > 0 ? firms : ['Pmmpl', 'Rkl', 'Purab'];
+  const masterFirms = firms || [];
   const getAllowedFirms = () => {
     if (!currentUser) return [];
     if (currentUser.role?.toLowerCase() === 'admin') return masterFirms;

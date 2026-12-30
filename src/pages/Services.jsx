@@ -18,8 +18,8 @@ const Services = () => {
 
   // Re-render when TAT extra days change
 
-  const { firms } = useDataStore();
-  const masterFirms = firms && firms.length > 0 ? firms : ['Pmmpl', 'Rkl', 'Purab'];
+  const { firms, isFirmActive } = useDataStore();
+  const masterFirms = firms || [];
   const getAllowedFirms = () => {
     if (!currentUser) return [];
     if (currentUser.role?.toLowerCase() === 'admin') return masterFirms;
@@ -62,7 +62,7 @@ const Services = () => {
   // ⚡ Select/Deselect the payment-pending services on the current page
   const toggleSelectAll = () => {
     const next = new Set(selectedServices);
-    pagination.pageItems.forEach(s => {
+    pagination.pageItems.filter(s => isFirmActive(s.firmName)).forEach(s => {
       if (allOnPageSelected) next.delete(s.sheetRowIndex);
       else next.add(s.sheetRowIndex);
     });
@@ -98,7 +98,7 @@ const Services = () => {
     setIsSaving(true);
     try {
       const ts = nowDateTime();
-      const selectedServicesList = filteredServices.filter(s => selectedServices.has(s.sheetRowIndex));
+      const selectedServicesList = filteredServices.filter(s => selectedServices.has(s.sheetRowIndex) && isFirmActive(s.firmName));
 
       // Update all selected services in parallel
       await Promise.all(
@@ -152,8 +152,9 @@ const Services = () => {
   });
 
   const pagination = usePagination(filteredServices, `${activeTab}|${searchTerm}|${firmFilter}`);
-  const allOnPageSelected = pagination.pageItems.length > 0 &&
-    pagination.pageItems.every(s => selectedServices.has(s.sheetRowIndex));
+  const selectablePageItems = pagination.pageItems.filter(s => isFirmActive(s.firmName));
+  const allOnPageSelected = selectablePageItems.length > 0 &&
+    selectablePageItems.every(s => selectedServices.has(s.sheetRowIndex));
 
   const paymentCount = services.filter(s => !isPaid(s)).length;
   const historyCount = services.filter(s => isPaid(s)).length;
@@ -339,6 +340,7 @@ const Services = () => {
                       <>
                         {!viewOnly && (
                           <td className="px-3 py-2.5">
+                            {isFirmActive(service.firmName) && (
                             <input
                               type="checkbox"
                               checked={selectedServices.has(service.sheetRowIndex)}
@@ -348,10 +350,13 @@ const Services = () => {
                               className="w-4 h-4 rounded-md border-gray-300 text-gray-900 focus:ring-gray-900/20 cursor-pointer"
                               style={{ accentColor: '#1e3a5f' }}
                             />
+                            )}
                           </td>
                         )}
                         <td className="px-3 py-2.5">
-                          {(getServicePaymentFormUrl(service) || service.paymentForm) ? (
+                          {!isFirmActive(service.firmName) ? (
+                            <span className="text-xs text-gray-400 font-medium whitespace-nowrap" title="This firm has been removed from master data">Inactive firm</span>
+                          ) : (getServicePaymentFormUrl(service) || service.paymentForm) ? (
                             <a
                               href={getServicePaymentFormUrl(service) || service.paymentForm}
                               target="_blank"

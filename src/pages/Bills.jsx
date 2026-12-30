@@ -21,8 +21,8 @@ const Bills = () => {
 
   // Re-render when TAT extra days change
 
-  const { firms } = useDataStore();
-  const masterFirms = firms && firms.length > 0 ? firms : ['Pmmpl', 'Rkl', 'Purab'];
+  const { firms, isFirmActive } = useDataStore();
+  const masterFirms = firms || [];
   const getAllowedFirms = () => {
     if (!currentUser) return [];
     if (currentUser.role?.toLowerCase() === 'admin') return masterFirms;
@@ -360,13 +360,16 @@ const Bills = () => {
                         </>
                       )}
                       <td className="px-3 py-2.5 text-right">
-                        {billStatus === 'Awaiting Bill' && (
+                        {!isFirmActive(s.firmName) && (billStatus === 'Awaiting Bill' || billStatus === 'Bill Uploaded') && (
+                          <span className="text-xs text-gray-400 font-medium whitespace-nowrap" title="This firm has been removed from master data">Inactive firm</span>
+                        )}
+                        {isFirmActive(s.firmName) && billStatus === 'Awaiting Bill' && (
                           <button onClick={() => openUploadModal(s)} disabled={isSaving}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-bold transition-all ml-auto">
                             <Upload size={13} /><span>Upload Bill</span>
                           </button>
                         )}
-                        {billStatus === 'Bill Uploaded' && (
+                        {isFirmActive(s.firmName) && billStatus === 'Bill Uploaded' && (
                           <button onClick={() => openUploadModal(s)} disabled={isSaving}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-bold transition-all ml-auto">
                             <Upload size={13} /><span>Edit Bill</span>

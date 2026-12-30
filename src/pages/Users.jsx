@@ -37,7 +37,7 @@ const Users = () => {
   const [users, setUsers] = useState([]);
   const tableScrollRef = useRef(null);
   useStickyTableHead(tableScrollRef);
-  const availableFirms = firms && firms.length > 0 ? firms : ['Pmmpl', 'Rkl', 'Purab'];
+  const availableFirms = firms || [];
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');

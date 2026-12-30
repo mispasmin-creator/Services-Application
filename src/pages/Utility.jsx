@@ -16,13 +16,13 @@ import { computePlannedDate } from '../lib/tatUtils';
 const Utility = () => {
   const { user: currentUser } = useAuthStore();
   const viewOnly = isViewOnly(currentUser);
-  const { utilities, loading, error, addUtility, updateUtility, departments, groupHeads, firms, fmsNames, fetchData } = useDataStore();
+  const { utilities, loading, error, addUtility, updateUtility, departments, groupHeads, firms, isFirmActive, fmsNames, fetchData } = useDataStore();
   const tableScrollRef = useRef(null);
   useStickyTableHead(tableScrollRef);
 
   // Re-render when TAT extra days change
 
-  const masterFirms = firms && firms.length > 0 ? firms : ['Pmmpl', 'Rkl', 'Purab'];
+  const masterFirms = firms || [];
 
   const getAllowedFirms = () => {
     if (!currentUser) return [];
@@ -365,6 +365,10 @@ const Utility = () => {
   const handleApprovalSubmit = async (e) => {
     e.preventDefault();
     setSaveError('');
+    if (!isFirmActive(selectedUtility?.firmName)) {
+      setSaveError('This firm is inactive. No action allowed.');
+      return;
+    }
     
     if (selectedUtility.status === 'Pending Approval') {
       if (!approvalFields.approvalStatus) {
@@ -409,6 +413,10 @@ const Utility = () => {
   const handlePaymentSubmit = async (e) => {
     e.preventDefault();
     setSaveError('');
+    if (!isFirmActive(selectedUtility?.firmName)) {
+      setSaveError('This firm is inactive. No action allowed.');
+      return;
+    }
 
     setIsSaving(true);
     try {
@@ -445,7 +453,7 @@ const Utility = () => {
   const handleBulkApprove = async () => {
     setIsSaving(true);
     const pendingApprovalRows = utilities.filter(
-      u => selectedRows.includes(u.sheetRowIndex)
+      u => selectedRows.includes(u.sheetRowIndex) && isFirmActive(u.firmName)
     );
 
     if (pendingApprovalRows.length === 0) {
@@ -484,7 +492,7 @@ const Utility = () => {
 
     setIsSaving(true);
     const approvedRows = utilities.filter(
-      u => selectedRows.includes(u.sheetRowIndex) && u.actual1 && !u.actual2
+      u => selectedRows.includes(u.sheetRowIndex) && u.actual1 && !u.actual2 && isFirmActive(u.firmName)
     );
 
     if (approvedRows.length === 0) {
@@ -632,7 +640,7 @@ const Utility = () => {
   // Row Selection Helpers
   const handleSelectAll = (e) => {
     if (e.target.checked) {
-      const currentIds = paginatedUtilities.map(u => u.sheetRowIndex);
+      const currentIds = paginatedUtilities.filter(u => isFirmActive(u.firmName)).map(u => u.sheetRowIndex);
       setSelectedRows(prev => [...new Set([...prev, ...currentIds])]);
     } else {
       const currentIds = paginatedUtilities.map(u => u.sheetRowIndex);
@@ -842,7 +850,7 @@ const Utility = () => {
   const handleSubmitForApproval = async () => {
     if (selectedRows.length === 0) return;
     const today = new Date().toISOString().split('T')[0];
-    const eligible = utilities.filter(u => selectedRows.includes(u.sheetRowIndex));
+    const eligible = utilities.filter(u => selectedRows.includes(u.sheetRowIndex) && isFirmActive(u.firmName));
     if (eligible.length === 0) return;
 
     setIsSaving(true);
@@ -1161,8 +1169,8 @@ const Utility = () => {
                         className="rounded-md border-gray-300 focus:ring-gray-900/20 w-4 h-4 cursor-pointer"
                         onChange={handleSelectAll}
                         checked={
-                          paginatedUtilities.length > 0 && 
-                          paginatedUtilities.every(u => selectedRows.includes(u.sheetRowIndex))
+                          paginatedUtilities.some(u => isFirmActive(u.firmName)) &&
+                          paginatedUtilities.filter(u => isFirmActive(u.firmName)).every(u => selectedRows.includes(u.sheetRowIndex))
                         }
                       />
                     </th>
@@ -1251,7 +1259,9 @@ const Utility = () => {
                       {/* Bulk Selection checkbox — create, payment, approval tabs */}
                       {(activeTab === 'create' || activeTab === 'payment' || activeTab === 'approval') && (
                         <td className="px-3 py-3">
+                          {isFirmActive(utility.firmName) && (
                           <input type="checkbox" className="rounded-md border-gray-300 focus:ring-gray-900/20 w-4 h-4 cursor-pointer" checked={isChecked} onChange={(e) => handleSelectRow(e, utility.sheetRowIndex)} />
+                          )}
                         </td>
                       )}
 
@@ -1323,7 +1333,9 @@ const Utility = () => {
                       {/* Make Payment button — Utility Entries tab only */}
                       {activeTab === 'create' && (
                         <td className="px-3 py-3 text-center">
-                          {!viewOnly ? (
+                          {!isFirmActive(utility.firmName) ? (
+                            <span className="text-xs text-gray-400 font-medium whitespace-nowrap" title="This firm has been removed from master data">Inactive firm</span>
+                          ) : !viewOnly ? (
                             <button
                               onClick={() => handleMakePayment(utility)}
                               className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl text-xs font-bold transition-all border border-emerald-200 cursor-pointer"
@@ -1346,7 +1358,7 @@ const Utility = () => {
                             className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-xl text-xs font-bold transition-all border border-amber-200 cursor-pointer ml-auto"
                           >
                             <Eye size={14} />
-                            <span>{viewOnly ? 'View' : 'View & Approve'}</span>
+                            <span>{viewOnly || !isFirmActive(utility.firmName) ? 'View' : 'View & Approve'}</span>
                           </button>
                         </td>
                       )}
@@ -1356,7 +1368,7 @@ const Utility = () => {
                         <td className="px-3 py-3 text-right">
                           <div className="flex justify-end items-center gap-2">
                             {/* Step 3 Payment Action (only in payment tab) */}
-                            {activeTab === 'payment' && utility.actual1 && !utility.actual2 && !viewOnly && (
+                            {activeTab === 'payment' && utility.actual1 && !utility.actual2 && !viewOnly && isFirmActive(utility.firmName) && (
                               <button
                                 onClick={() => openPaymentModal(utility)}
                                 className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition-all border border-indigo-100 cursor-pointer"
@@ -1951,7 +1963,7 @@ const Utility = () => {
                     >
                       Cancel
                     </button>
-                    {!viewOnly && (
+                    {!viewOnly && isFirmActive(selectedUtility?.firmName) && (
                       <button
                         type="submit"
                         disabled={isSaving || !approvalFields.approvalStatus}

@@ -19,8 +19,8 @@ const Payments = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [firmFilter, setFirmFilter] = useState('');
 
-  const { firms } = useDataStore();
-  const masterFirms = firms && firms.length > 0 ? firms : ['Pmmpl', 'Rkl', 'Purab'];
+  const { firms, isFirmActive } = useDataStore();
+  const masterFirms = firms || [];
   const getAllowedFirms = () => {
     if (!currentUser) return [];
     if (currentUser.role?.toLowerCase() === 'admin') return masterFirms;
@@ -370,6 +370,9 @@ const Payments = () => {
                     )}
                     <td className="px-3 py-3 text-right">
                       {item.paymentStatus !== 'Paid' && item.paymentStatus !== 'Payment Done' ? (
+                        !isFirmActive(item.firmName) ? (
+                          <span className="text-xs text-gray-400 font-medium px-2 py-1.5 whitespace-nowrap" title="This firm has been removed from master data">Inactive firm</span>
+                        ) : (
                         <button
                           onClick={() => openPayModal(item)}
                           className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-bold transition-all border border-gray-200 ml-auto"
@@ -377,6 +380,7 @@ const Payments = () => {
                           <CreditCard size={13} />
                           <span>Release Payment</span>
                         </button>
+                        )
                       ) : (
                         <span className="text-xs text-emerald-600 font-bold px-2 py-1.5 flex items-center gap-1 justify-end">
                           <CheckCircle2 size={12} /> Paid

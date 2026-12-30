@@ -166,6 +166,15 @@ const useDataStore = create((set, get) => ({
   fmsNames: cachedFmsNames,
   serviceLocations: cachedServiceLocations,
   globalMaxServiceId: cachedGlobalMaxServiceId,
+  // A firm is "active" if it exists in master_data.firm_name.
+  // Entries of inactive (removed) firms are view-only: no action buttons.
+  // Safety: if the firm list is not loaded yet (empty), treat everything as active.
+  isFirmActive: (firmName) => {
+    const list = get().firms || [];
+    if (list.length === 0) return true;
+    const name = String(firmName || '').trim().toLowerCase();
+    return list.some(f => String(f).trim().toLowerCase() === name);
+  },
   getNextServiceId: () => {
     const currentMax = get().globalMaxServiceId || 0;
     return `SRV-${String(currentMax + 1).padStart(3, '0')}`;
@@ -383,8 +392,15 @@ const useDataStore = create((set, get) => ({
         )].sort((a, b) => a.localeCompare(b));
         fmsNames         = getList('fms_name');
         serviceLocations = getList('service_location');
-      } else if (masterRes.status === 'rejected') {
-        console.error('[Supabase] master_data fetch failed:', masterRes.reason);
+      } else {
+        // Fetch failed: keep previously loaded master lists instead of wiping them
+        console.error('[Supabase] master_data fetch failed:', masterRes.reason || masterRes.value?.error?.message);
+        const prev = get();
+        departments      = prev.departments      || [];
+        groupHeads       = prev.groupHeads       || [];
+        firms            = prev.firms            || [];
+        fmsNames         = prev.fmsNames         || [];
+        serviceLocations = prev.serviceLocations || [];
       }
 
       // Compute offer amountPaid + outstanding from linked services (SUMIFS logic)
